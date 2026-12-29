@@ -21,11 +21,38 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
-          go-version: "1.27.1"
+          go-version: "1.27.5"
           cache: false
 
       - name: Run tests
         run: go test -cover ./...
+
+      - name: Install verified gosec
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 38004961 https://github.com/securego/gosec/releases/download/v2.31.0/gosec_2.31.0_linux_amd64.tar.gz -o "$RUNNER_TEMP/gosec.tar.gz"
+          echo "2b7a0a078ae4a524459181d8eec8fb993a171c6038ffc9c0b3e8d2223f0e5cf0  $RUNNER_TEMP/gosec.tar.gz" | sha256sum -c -
+          python3 - <<'PY'
+          import os, pathlib, struct, tarfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          data = None
+          with tarfile.open(root / 'gosec.tar.gz', 'r:gz') as archive:
+              for item in archive:
+                  path = pathlib.PurePosixPath(item.name)
+                  assert not path.is_absolute() and '..' not in path.parts
+                  assert item.isfile() or item.isdir()
+                  if item.isfile() and path.name == 'gosec':
+                      assert data is None and item.size <= 150*1024*1024
+                      data = archive.extractfile(item).read()
+          assert data and data[:6] == bytes([127,69,76,70,2,1]) and struct.unpack_from('<H', data, 18)[0] == 62
+          binary = root / 'gosec'
+          binary.write_bytes(data)
+          binary.chmod(0o755)
+          PY
+          "$RUNNER_TEMP/gosec" -version
+
+      - name: Run gosec
+        run: |
+          "$RUNNER_TEMP/gosec" ./...
 
   style:
     name: Style
