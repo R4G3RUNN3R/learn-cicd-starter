@@ -45,3 +45,30 @@ jobs:
 
       - name: Check Go formatting
         run: test -z $(go fmt ./...)
+
+      - name: Install verified staticcheck
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 9440403 https://github.com/dominikh/go-tools/releases/download/2026.2.2/staticcheck_linux_amd64.tar.gz -o "$RUNNER_TEMP/staticcheck.tar.gz"
+          echo "14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c  $RUNNER_TEMP/staticcheck.tar.gz" | sha256sum -c -
+          python3 - <<'PY'
+          import os, pathlib, struct, tarfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          data = None
+          with tarfile.open(root / 'staticcheck.tar.gz', 'r:gz') as archive:
+              for item in archive:
+                  path = pathlib.PurePosixPath(item.name)
+                  assert not path.is_absolute() and '..' not in path.parts
+                  assert item.isfile() or item.isdir()
+                  if item.isfile() and path.name == 'staticcheck':
+                      assert data is None and item.size <= 50*1024*1024
+                      data = archive.extractfile(item).read()
+          assert data and data[:6] == bytes([127,69,76,70,2,1]) and struct.unpack_from('<H', data, 18)[0] == 62
+          binary = root / 'staticcheck'
+          binary.write_bytes(data)
+          binary.chmod(0o755)
+          PY
+          "$RUNNER_TEMP/staticcheck" -version
+
+      - name: Run staticcheck
+        run: |
+          "$RUNNER_TEMP/staticcheck" ./...
