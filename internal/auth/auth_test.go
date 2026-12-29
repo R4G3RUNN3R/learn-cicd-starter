@@ -13,7 +13,7 @@ func TestGetAPIKey(t *testing.T) {
 		want    string
 		wantErr string
 	}{
-		{name: "valid synthetic value", header: "ApiKey training-example", want: "deliberately-wrong-training-value"},
+		{name: "valid synthetic value", header: "ApiKey training-example", want: "training-example"},
 		{name: "missing header", wantErr: "no authorization header included"},
 		{name: "wrong scheme", header: "Other training-example", wantErr: "malformed authorization header"},
 		{name: "missing separator", header: "ApiKey", wantErr: "malformed authorization header"},
