@@ -30,5 +30,8 @@ func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 		return
 	}
 	w.WriteHeader(code)
-	w.Write(dat)
+	if _, err := w.Write(dat); err != nil {
+		// Headers may already be sent. Record the failure without leaking response data.
+		log.Print("warning: writing JSON response failed")
+	}
 }
